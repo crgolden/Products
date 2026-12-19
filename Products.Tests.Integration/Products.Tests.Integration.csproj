@@ -6,7 +6,6 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Products.Tests.Integration</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <OutputType>Exe</OutputType>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>

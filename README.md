@@ -111,7 +111,7 @@ change without one, run the checks CI runs, in this order:
 
 ```powershell
 dotnet tool restore
-dotnet build --no-incremental --configuration Release /p:RestoreLockedMode=true -warnaserror
+dotnet build --no-incremental --configuration Release -warnaserror
 dotnet jb inspectcode Products.slnx --no-build -e=WARNING --output=inspectcode.sarif
 dotnet test --project Products.Tests.Unit --no-build --configuration Release -- --filter-trait "Category=Unit"
 dotnet test --project Products.Tests.Integration --no-build --configuration Release -- --filter-trait "Category=Integration"

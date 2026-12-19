@@ -9,7 +9,6 @@
         Environment = @{ 'Products.Tests.Integration' = @{ ASPNETCORE_ENVIRONMENT = 'Development'; MongoDatabaseName = 'crgoldenTest' } }
     }
     Steps    = @(
-        @{ Name = 'Regenerate lock files and push'; Delivery = $true }
         @{
             Name   = 'Local MongoDB service'
             Run    = @('pwsh', '-NoProfile', '-File', 'scripts/gate/Assert-TestMongo.ps1')
@@ -36,7 +35,7 @@
             Sonar  = 'build'
             Needs  = @('Restore local tools')
             Inputs = @('*')
-            Run    = @('dotnet', 'build', '--no-incremental', '--configuration', 'Release', '/p:RestoreLockedMode=true', '-warnaserror')
+            Run    = @('dotnet', 'build', '--no-incremental', '--configuration', 'Release', '-warnaserror')
         }
         @{
             Name   = 'ReSharper inspection (jb inspectcode)'

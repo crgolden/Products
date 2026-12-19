@@ -65,11 +65,10 @@ Every setting can also come from environment variables, which is how CI supplies
 
 ## CI pipeline
 
-The `build` job in `.github/workflows/main_crgolden-products.yml`, after a job that regenerates `packages.lock.json`
-on Dependabot's pull requests:
+The `build` job in `.github/workflows/main_crgolden-products.yml`:
 
 1. Restore local tools; begin SonarCloud analysis.
-2. Release build with locked restore and `-warnaserror`.
+2. Release build with `-warnaserror`.
 3. `dotnet jb inspectcode`, failing on any result.
 4. Unit tier under coverlet (`coverage.opencover.xml`), every test run to its end.
 5. Integration tier under coverlet (`coverage-integration.opencover.xml`) with `ASPNETCORE_ENVIRONMENT=CI` and the
