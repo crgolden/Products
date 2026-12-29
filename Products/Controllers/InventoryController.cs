@@ -3,16 +3,23 @@ namespace Products.Controllers;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
 using MongoDB.Driver;
-using Products.Authorization;
 using Products.HostedServices;
 using Products.Models;
+using Products.OpenApi;
 
 [ApiController]
-[Route("inventory")]
+[Route(InventoryController.RouteTemplate)]
 [Authorize(Policy = nameof(Products))]
 public class InventoryController : ControllerBase
 {
+    internal const string RouteTemplate = "inventory";
+
+    private const string ItemsTemplate = "items";
+
+    private const string ItemTemplate = ItemsTemplate + "/{id:guid}";
+
     private readonly IMongoCollection<InventoryItem> _inventoryItems;
     private readonly IMongoCollection<CatalogProduct> _catalogProducts;
 
@@ -23,9 +30,9 @@ public class InventoryController : ControllerBase
     }
 
     private Guid? CurrentUserId =>
-        User.FindFirstValue(ProductClaims.Subject) is { } s && Guid.TryParse(s, out var g) ? g : null;
+        User.FindFirstValue(JwtRegisteredClaimNames.Sub) is { } s && Guid.TryParse(s, out var g) ? g : null;
 
-    [HttpGet("items")]
+    [HttpGet(ItemsTemplate)]
     public async Task<ActionResult<IReadOnlyList<InventoryItemView>>> GetMyInventory(
         [FromQuery] string? search,
         CancellationToken cancellationToken)
@@ -56,7 +63,7 @@ public class InventoryController : ControllerBase
         return Ok(views);
     }
 
-    [HttpGet("items/{id:guid}")]
+    [HttpGet(ItemTemplate)]
     public async Task<ActionResult<InventoryItemView>> GetMyInventoryItem(
         Guid id,
         CancellationToken cancellationToken)
@@ -83,7 +90,7 @@ public class InventoryController : ControllerBase
         return Ok(Merge(item, catalogProduct));
     }
 
-    [HttpPost("items")]
+    [HttpPost(ItemsTemplate)]
     public async Task<IActionResult> AddToInventory(
         [FromBody] AddToInventoryRequest request,
         CancellationToken cancellationToken)
@@ -108,7 +115,7 @@ public class InventoryController : ControllerBase
 
         await _inventoryItems.InsertOneAsync(inventoryItem, cancellationToken: cancellationToken);
         return Created(
-            $"/odata/InventoryItems({inventoryItem.Id})",
+            $"{ODataQueryParameterTransformer.InventoryItemsPath}({inventoryItem.Id})",
             Merge(inventoryItem, catalogProduct));
     }
 

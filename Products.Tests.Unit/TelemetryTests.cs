@@ -5,6 +5,8 @@ using Products.Tests.Unit.TestSupport;
 [Trait("Category", "Unit")]
 public sealed class TelemetryTests : IDisposable
 {
+    private const long OneMeasurement = 1;
+
     private readonly TelemetryHarness _harness = new();
 
     [Fact]
@@ -28,7 +30,7 @@ public sealed class TelemetryTests : IDisposable
     {
         // Arrange
         var failure = new InvalidOperationException(Generated.NewDescription());
-        long captured = 0;
+        long captured = default;
         KeyValuePair<string, object?>[] capturedTags = [];
         using var listener = _harness.ListenTo(
             Telemetry.Metrics.IndexCreationFailureCounterName,
@@ -42,7 +44,7 @@ public sealed class TelemetryTests : IDisposable
         _harness.Telemetry.IndexCreationFailed(failure);
 
         // Assert
-        Assert.Equal(1, captured);
+        Assert.Equal(OneMeasurement, captured);
         Assert.Contains(
             capturedTags,
             t => string.Equals(t.Key, Telemetry.Metrics.ExceptionTypeTagName, StringComparison.Ordinal) &&

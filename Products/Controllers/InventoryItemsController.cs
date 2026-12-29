@@ -7,9 +7,9 @@ using Microsoft.AspNetCore.OData.Deltas;
 using Microsoft.AspNetCore.OData.Query;
 using Microsoft.AspNetCore.OData.Results;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
+using Microsoft.IdentityModel.JsonWebTokens;
 using MongoDB.AspNetCore.OData;
 using MongoDB.Driver;
-using Products.Authorization;
 using Products.HostedServices;
 using Products.Models;
 
@@ -24,7 +24,7 @@ public class InventoryItemsController : ODataController
     }
 
     private Guid? CurrentUserId =>
-        User.FindFirstValue(ProductClaims.Subject) is { } s && Guid.TryParse(s, out var g) ? g : null;
+        User.FindFirstValue(JwtRegisteredClaimNames.Sub) is { } s && Guid.TryParse(s, out var g) ? g : null;
 
     [HttpGet]
     [MongoEnableQuery(HandleNullPropagation = HandleNullPropagationOption.False)]

@@ -4,9 +4,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
 using MongoDB.Driver;
 using Moq;
-using Products.Authorization;
 using Products.Controllers;
 using Products.HostedServices;
 using Products.Models;
@@ -314,7 +314,7 @@ public class InventoryControllerTests
     {
         var claims = userId is null
             ? []
-            : new[] { new Claim(ProductClaims.Subject, userId.Value.ToString()) };
+            : new[] { new Claim(JwtRegisteredClaimNames.Sub, userId.Value.ToString()) };
         var identity = new ClaimsIdentity(
             claims,
             authenticationType: userId is null ? null : JwtBearerDefaults.AuthenticationScheme);

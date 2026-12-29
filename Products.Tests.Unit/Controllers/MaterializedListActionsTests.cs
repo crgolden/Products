@@ -25,7 +25,7 @@ public class MaterializedListActionsTests
     private static MethodInfo? ListAction(Type controller) =>
         controller
             .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .SingleOrDefault(m => m.GetParameters() is { Length: 1 } parameters
-                && parameters[0].ParameterType.IsGenericType
-                && parameters[0].ParameterType.GetGenericTypeDefinition() == typeof(ODataQueryOptions<>));
+            .SingleOrDefault(m => m.GetParameters() is [var onlyParameter]
+                && onlyParameter.ParameterType.IsGenericType
+                && onlyParameter.ParameterType.GetGenericTypeDefinition() == typeof(ODataQueryOptions<>));
 }

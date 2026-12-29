@@ -9,6 +9,8 @@ using Products.HealthChecks;
 [Trait("Category", "Unit")]
 public sealed class MongoDbHealthCheckTests
 {
+    private const int CommandSucceeded = 1;
+
     [Fact]
     public async Task CheckHealthAsync_ReturnsHealthy_WhenPingSucceeds()
     {
@@ -19,7 +21,7 @@ public sealed class MongoDbHealthCheckTests
                 It.IsAny<Command<BsonDocument>>(),
                 It.IsAny<ReadPreference>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new BsonDocument(MongoDbHealthCheck.CommandOkField, 1));
+            .ReturnsAsync(new BsonDocument(MongoDbHealthCheck.CommandOkField, CommandSucceeded));
         var healthCheck = new MongoDbHealthCheck(database.Object);
 
         // Act
@@ -95,7 +97,7 @@ public sealed class MongoDbHealthCheckTests
                 It.IsAny<ReadPreference>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new TimeoutException(Generated.NewTimeoutMessage()))
-            .ReturnsAsync(new BsonDocument(MongoDbHealthCheck.CommandOkField, 1));
+            .ReturnsAsync(new BsonDocument(MongoDbHealthCheck.CommandOkField, CommandSucceeded));
         var healthCheck = new MongoDbHealthCheck(database.Object);
 
         // Act

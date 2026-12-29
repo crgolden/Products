@@ -3,6 +3,8 @@ namespace Products.OpenApi;
 using System.Net.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using Products.Models;
+using static System.Net.Mime.MediaTypeNames;
 
 public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
 {
@@ -57,20 +59,41 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
         ExpandQueryOption,
     ];
 
+    private const string CreatedStatusCode = "201";
+
+    private const string BadRequestStatusCode = "400";
+
+    private const string UnauthorizedStatusCode = "401";
+
+    private const string OkDescription = "OK";
+
+    private const string CreatedDescription = "Created";
+
+    private const string BadRequestDescription = "Bad Request";
+
     private const string UnauthorizedDescription = "Unauthorized";
 
-    private static readonly HashSet<OpenApiTagReference> CatalogTags = new HashSet<OpenApiTagReference>
-    {
-        new OpenApiTagReference("CatalogProducts"),
-    };
+    private const string BearerDescription = "JWT Bearer token issued by the OIDC authority.";
 
-    private static readonly HashSet<OpenApiTagReference> InventoryTags = new HashSet<OpenApiTagReference>
-    {
-        new OpenApiTagReference("InventoryItems"),
-    };
+    private const string BrowseCatalogSummary = "Browse the public product catalog (anonymous)";
 
-    private static readonly List<IOpenApiParameter> ListParameters = new List<IOpenApiParameter>
-    {
+    private const string ListInventorySummary = "Get the signed-in owner's inventory items";
+
+    private const string AddToInventorySummary =
+        "Add an item to the signed-in owner's inventory, creating the catalog product if none matches";
+
+    private static readonly HashSet<OpenApiTagReference> CatalogTags =
+    [
+        new OpenApiTagReference(CatalogProduct.EntitySetName),
+    ];
+
+    private static readonly HashSet<OpenApiTagReference> InventoryTags =
+    [
+        new OpenApiTagReference(InventoryItem.EntitySetName),
+    ];
+
+    private static readonly List<IOpenApiParameter> ListParameters =
+    [
         MakeQueryParam(FilterQueryOption, "Filters results using OData filter syntax, e.g. Name eq 'Widget'"),
         MakeQueryParam(SelectQueryOption, "Selects a subset of properties, e.g. Id,Name,Price"),
         MakeQueryParam(OrderByQueryOption, "Orders results, e.g. Price desc"),
@@ -78,7 +101,7 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
         MakeQueryParam(SkipQueryOption, "Skips the specified number of results"),
         MakeQueryParam(CountQueryOption, "Includes a total count of matching results when set to true"),
         MakeQueryParam(ExpandQueryOption, "Expands related entities inline"),
-    };
+    ];
 
     public Task TransformAsync(
         OpenApiDocument document,
@@ -102,7 +125,7 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
                 Type = SecuritySchemeType.Http,
                 Scheme = BearerSchemeValue,
                 BearerFormat = BearerTokenFormat,
-                Description = "JWT Bearer token issued by the OIDC authority.",
+                Description = BearerDescription,
             };
         }
 
@@ -143,7 +166,7 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
                 [HttpMethod.Get] = new OpenApiOperation
                 {
                     Tags = CatalogTags,
-                    Summary = "Browse the public product catalog (anonymous)",
+                    Summary = BrowseCatalogSummary,
                     Parameters = new List<IOpenApiParameter>(ListParameters),
                     Security = new List<OpenApiSecurityRequirement>(),
                     Responses = new OpenApiResponses
@@ -164,12 +187,12 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
                 [HttpMethod.Get] = new OpenApiOperation
                 {
                     Tags = InventoryTags,
-                    Summary = "Get the signed-in owner's inventory items",
+                    Summary = ListInventorySummary,
                     Parameters = new List<IOpenApiParameter>(ListParameters),
                     Responses = new OpenApiResponses
                     {
                         [OkStatusCode] = JsonResponse(CollectionOf(InventoryItemSchema())),
-                        ["401"] = new OpenApiResponse { Description = UnauthorizedDescription },
+                        [UnauthorizedStatusCode] = new OpenApiResponse { Description = UnauthorizedDescription },
                     },
                 },
             },
@@ -185,13 +208,13 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
                 [HttpMethod.Post] = new OpenApiOperation
                 {
                     Tags = InventoryTags,
-                    Summary = "Add an item to the signed-in owner's inventory, creating the catalog product if none matches",
+                    Summary = AddToInventorySummary,
                     RequestBody = JsonBody(AddToInventoryRequestSchema()),
                     Responses = new OpenApiResponses
                     {
-                        ["201"] = JsonResponse(InventoryItemSchema(), "Created"),
-                        ["400"] = new OpenApiResponse { Description = "Bad Request" },
-                        ["401"] = new OpenApiResponse { Description = UnauthorizedDescription },
+                        [CreatedStatusCode] = JsonResponse(InventoryItemSchema(), CreatedDescription),
+                        [BadRequestStatusCode] = new OpenApiResponse { Description = BadRequestDescription },
+                        [UnauthorizedStatusCode] = new OpenApiResponse { Description = UnauthorizedDescription },
                     },
                 },
             },
@@ -205,15 +228,15 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
             Type = JsonSchemaType.Object,
             Properties = new Dictionary<string, IOpenApiSchema>
             {
-                ["id"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat },
-                ["name"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["brand"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["modelNumber"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["category"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["manualUrl"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["msrpPrice"] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
-                ["createdAt"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = DateTimeFormat },
-                ["updatedAt"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
+                [SchemaPropertyNames.Id] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat },
+                [SchemaPropertyNames.Name] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.Brand] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.ModelNumber] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.Category] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.ManualUrl] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.MsrpPrice] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
+                [SchemaPropertyNames.CreatedAt] = new OpenApiSchema { Type = JsonSchemaType.String, Format = DateTimeFormat },
+                [SchemaPropertyNames.UpdatedAt] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
             },
         };
     }
@@ -225,15 +248,15 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
             Type = JsonSchemaType.Object,
             Properties = new Dictionary<string, IOpenApiSchema>
             {
-                ["id"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat },
-                ["ownerId"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat, ReadOnly = true },
-                ["catalogProductId"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat },
-                ["serialNumber"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["purchaseDate"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
-                ["pricePaid"] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
-                ["description"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["createdAt"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = DateTimeFormat },
-                ["updatedAt"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
+                [SchemaPropertyNames.Id] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat },
+                [SchemaPropertyNames.OwnerId] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat, ReadOnly = true },
+                [SchemaPropertyNames.CatalogProductId] = new OpenApiSchema { Type = JsonSchemaType.String, Format = UuidFormat },
+                [SchemaPropertyNames.SerialNumber] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.PurchaseDate] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
+                [SchemaPropertyNames.PricePaid] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
+                [SchemaPropertyNames.Description] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.CreatedAt] = new OpenApiSchema { Type = JsonSchemaType.String, Format = DateTimeFormat },
+                [SchemaPropertyNames.UpdatedAt] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
             },
         };
     }
@@ -245,16 +268,16 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
             Type = JsonSchemaType.Object,
             Properties = new Dictionary<string, IOpenApiSchema>
             {
-                ["name"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["brand"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["modelNumber"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["category"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["manualUrl"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = UriFormat },
-                ["msrpPrice"] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
-                ["serialNumber"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
-                ["purchaseDate"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
-                ["pricePaid"] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
-                ["description"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.Name] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.Brand] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.ModelNumber] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.Category] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.ManualUrl] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = UriFormat },
+                [SchemaPropertyNames.MsrpPrice] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
+                [SchemaPropertyNames.SerialNumber] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
+                [SchemaPropertyNames.PurchaseDate] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = DateTimeFormat },
+                [SchemaPropertyNames.PricePaid] = new OpenApiSchema { Type = JsonSchemaType.Number | JsonSchemaType.Null, Format = DecimalFormat },
+                [SchemaPropertyNames.Description] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null },
             },
         };
     }
@@ -271,14 +294,14 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
         };
     }
 
-    private static OpenApiResponse JsonResponse(OpenApiSchema schema, string description = "OK")
+    private static OpenApiResponse JsonResponse(OpenApiSchema schema, string description = OkDescription)
     {
         return new OpenApiResponse
         {
             Description = description,
             Content = new Dictionary<string, IOpenApiMediaType>
             {
-                ["application/json"] = new OpenApiMediaType { Schema = schema },
+                [Application.Json] = new OpenApiMediaType { Schema = schema },
             },
         };
     }
@@ -290,7 +313,7 @@ public class ODataQueryParameterTransformer : IOpenApiDocumentTransformer
             Required = true,
             Content = new Dictionary<string, IOpenApiMediaType>
             {
-                ["application/json"] = new OpenApiMediaType { Schema = schema },
+                [Application.Json] = new OpenApiMediaType { Schema = schema },
             },
         };
     }

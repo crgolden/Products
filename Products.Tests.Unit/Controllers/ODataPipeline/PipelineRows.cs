@@ -4,7 +4,7 @@ public sealed class PipelineRows
 {
     public PipelineRows()
     {
-        var rowsBeforeTheFailure = Random.Shared.Next(1, 5);
+        var rowsBeforeTheFailure = Generated.NewCount();
         Rows = Enumerable
             .Range(0, rowsBeforeTheFailure)
             .Select(_ => RowWithDetail())

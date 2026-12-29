@@ -7,10 +7,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Deltas;
 using Microsoft.AspNetCore.OData.Query;
 using Microsoft.AspNetCore.OData.Results;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.OData.ModelBuilder;
 using MongoDB.Driver;
 using Moq;
-using Products.Authorization;
 using Products.Controllers;
 using Products.HostedServices;
 using Products.Models;
@@ -18,6 +18,10 @@ using Products.Models;
 [Trait("Category", "Unit")]
 public class InventoryItemsControllerTests
 {
+    private const long NothingDeleted = 0;
+
+    private const long OneDeleted = 1;
+
     private readonly Mock<IMongoCollection<InventoryItem>> _mockCollection;
     private readonly InventoryItemsController _controller;
 
@@ -172,7 +176,7 @@ public class InventoryItemsControllerTests
         // Arrange
         var signedInOwnerId = Guid.NewGuid();
         _controller.ControllerContext = MakeControllerContext(signedInOwnerId);
-        SetupDeleteReturns(0);
+        SetupDeleteReturns(NothingDeleted);
 
         var itemId = Guid.NewGuid();
 
@@ -189,7 +193,7 @@ public class InventoryItemsControllerTests
         // Arrange
         var signedInOwnerId = Guid.NewGuid();
         _controller.ControllerContext = MakeControllerContext(signedInOwnerId);
-        SetupDeleteReturns(1);
+        SetupDeleteReturns(OneDeleted);
 
         var itemId = Guid.NewGuid();
 
@@ -215,7 +219,7 @@ public class InventoryItemsControllerTests
     {
         var claims = subject is null
             ? []
-            : new[] { new Claim(ProductClaims.Subject, subject) };
+            : new[] { new Claim(JwtRegisteredClaimNames.Sub, subject) };
         var identity = new ClaimsIdentity(
             claims,
             authenticationType: subject is null ? null : JwtBearerDefaults.AuthenticationScheme);

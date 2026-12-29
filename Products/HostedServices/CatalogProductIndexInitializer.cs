@@ -12,6 +12,8 @@ public sealed class CatalogProductIndexInitializer : BackgroundService
 
     internal const string SupersededMatchKeyIndexName = "MatchKey_1";
 
+    private const string IndexNameField = "name";
+
     private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(30);
 
     private readonly IMongoDatabase _database;
@@ -66,7 +68,7 @@ public sealed class CatalogProductIndexInitializer : BackgroundService
     {
         using var cursor = await collection.Indexes.ListAsync(cancellationToken);
         var indexes = await cursor.ToListAsync(cancellationToken);
-        if (indexes.Any(index => index["name"] == SupersededMatchKeyIndexName))
+        if (indexes.Any(index => index[IndexNameField] == SupersededMatchKeyIndexName))
         {
             await collection.Indexes.DropOneAsync(SupersededMatchKeyIndexName, cancellationToken);
         }

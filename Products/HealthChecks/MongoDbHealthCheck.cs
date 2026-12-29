@@ -6,6 +6,10 @@ using MongoDB.Driver;
 
 public sealed class MongoDbHealthCheck : IHealthCheck
 {
+    internal const string Name = "MongoDB";
+
+    internal const string Tag = "database";
+
     internal const int MaxAttempts = 2;
 
     internal const string HealthyDescription = "Connected";

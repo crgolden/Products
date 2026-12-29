@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.OData;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.OData.ModelBuilder;
 using MongoDB.Driver;
 using MongoDB.Driver.Core.Extensions.DiagnosticSources;
@@ -35,32 +36,32 @@ try
     var builder = WebApplication.CreateBuilder(args);
     var mongoClientSettings = new MongoClientSettings();
     string mongoDatabaseName = builder.Configuration.GetRequired<string>(MongoSettingKeys.DatabaseName),
-        mongoServerHost = builder.Configuration.GetRequired<string>("MongoServerHost");
-    var mongoServerPort = builder.Configuration.GetRequired<int>("MongoServerPort");
-    var mongoUseTls = builder.Configuration.GetRequired<bool>("MongoUseTls");
-    var oidcAuthority = builder.Configuration.GetRequired<Uri>("OidcAuthority");
-    string mongoDbUsername = builder.Configuration.GetRequired<string>("MongoDbUsername"),
-        mongoDbPassword = builder.Configuration.GetRequired<string>("MongoDbPassword");
+        mongoServerHost = builder.Configuration.GetRequired<string>(MongoSettingKeys.ServerHost);
+    var mongoServerPort = builder.Configuration.GetRequired<int>(MongoSettingKeys.ServerPort);
+    var mongoUseTls = builder.Configuration.GetRequired<bool>(MongoSettingKeys.UseTls);
+    var oidcAuthority = builder.Configuration.GetRequired<Uri>(SettingKeys.OidcAuthority);
+    string mongoDbUsername = builder.Configuration.GetRequired<string>(MongoSettingKeys.Username),
+        mongoDbPassword = builder.Configuration.GetRequired<string>(MongoSettingKeys.Password);
     if (builder.Environment.IsProduction())
     {
         var defaultAzureCredentialOptionsSection = builder.Configuration.GetRequiredSection(nameof(DefaultAzureCredentialOptions));
         var defaultAzureCredentialOptions = defaultAzureCredentialOptionsSection.Get<DefaultAzureCredentialOptions>() ?? throw new InvalidOperationException($"Invalid '{nameof(DefaultAzureCredentialOptions)}' section.");
         var tokenCredential = new DefaultAzureCredential(defaultAzureCredentialOptions);
-        Uri blobUri = builder.Configuration.GetRequired<Uri>("BlobUri"),
-            dataProtectionKeyIdentifier = builder.Configuration.GetRequired<Uri>("DataProtectionKeyIdentifier"),
-            elasticsearchNode = builder.Configuration.GetRequired<Uri>("ElasticsearchNode");
-        var applicationName = builder.Configuration.GetRequired<string>("WEBSITE_SITE_NAME");
+        Uri blobUri = builder.Configuration.GetRequired<Uri>(SettingKeys.BlobUri),
+            dataProtectionKeyIdentifier = builder.Configuration.GetRequired<Uri>(SettingKeys.DataProtectionKeyIdentifier),
+            elasticsearchNode = builder.Configuration.GetRequired<Uri>(SettingKeys.ElasticsearchNode);
+        var applicationName = builder.Configuration.GetRequired<string>(SettingKeys.WebsiteSiteName);
         mongoClientSettings.ApplicationName = applicationName;
         mongoClientSettings.ClusterConfigurator = cb => cb.Subscribe(new DiagnosticsActivityEventSubscriber());
         builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options =>
-            options.Filter = context => !context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase));
+            options.Filter = context => !context.Request.Path.StartsWithSegments(HostingConstants.HealthRoute, StringComparison.OrdinalIgnoreCase));
         builder.Logging.AddOpenTelemetry(openTelemetryLoggerOptions =>
         {
             openTelemetryLoggerOptions.IncludeFormattedMessage = true;
             openTelemetryLoggerOptions.IncludeScopes = true;
         });
-        var elasticsearchUsername = builder.Configuration.GetRequired<string>("ElasticsearchUsername");
-        var elasticsearchPassword = builder.Configuration.GetRequired<string>("ElasticsearchPassword");
+        var elasticsearchUsername = builder.Configuration.GetRequired<string>(SettingKeys.ElasticsearchUsername);
+        var elasticsearchPassword = builder.Configuration.GetRequired<string>(SettingKeys.ElasticsearchPassword);
         builder.Services
             .AddSerilog((serviceProvider, loggerConfiguration) => loggerConfiguration
                 .ReadFrom.Configuration(builder.Configuration)
@@ -70,7 +71,7 @@ try
                     [elasticsearchNode],
                     elasticsearchSinkOptions =>
                     {
-                        elasticsearchSinkOptions.DataStream = new DataStreamName("logs", "app", nameof(Products));
+                        elasticsearchSinkOptions.DataStream = new DataStreamName(HostingConstants.LogDataStreamType, HostingConstants.LogDataStreamDataset, nameof(Products));
                         elasticsearchSinkOptions.BootstrapMethod = BootstrapMethod.Failure;
                         elasticsearchSinkOptions.TextFormatting.MapCustom = (ecsDocument, _) =>
                         {
@@ -86,22 +87,22 @@ try
                     }))
             .AddOpenTelemetry()
             .ConfigureResource(resourceBuilder => resourceBuilder
-                .AddService(applicationName, null, typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0")
+                .AddService(applicationName, null, typeof(Program).Assembly.GetName().Version?.ToString() ?? HostingConstants.UnversionedAssembly)
                 .AddAttributes(new Dictionary<string, object>
                 {
-                    ["deployment.environment"] = builder.Environment.EnvironmentName.ToLowerInvariant()
+                    [HostingConstants.DeploymentEnvironmentAttribute] = builder.Environment.EnvironmentName.ToLowerInvariant()
                 }))
             .WithMetrics(meterProviderBuilder => meterProviderBuilder
-                .AddMeter("Microsoft.AspNetCore.Hosting")
+                .AddMeter(HostingConstants.HostingMeterName)
                 .AddMeter(Telemetry.Metrics.MeterName)
                 .AddRuntimeInstrumentation()
-                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>("AlloyEndpoint"))))
+                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>(SettingKeys.AlloyEndpoint))))
             .WithTracing(tracerProviderBuilder => tracerProviderBuilder
                 .SetSampler(new AlwaysOnSampler())
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
-                .AddSource("MongoDB.Driver.Core.Extensions.DiagnosticSources")
-                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>("AlloyEndpoint"))))
+                .AddSource(HostingConstants.MongoActivitySourceName)
+                .AddOtlpExporter(o => o.Endpoint = new Uri(builder.Configuration.GetRequired<string>(SettingKeys.AlloyEndpoint))))
             .Services
             .AddDataProtection()
             .SetApplicationName(applicationName)
@@ -126,7 +127,7 @@ try
 
     var mongoInternalIdentity = new MongoInternalIdentity(mongoDatabaseName, mongoDbUsername);
     var passwordEvidence = new PasswordEvidence(mongoDbPassword);
-    mongoClientSettings.Credential = new MongoCredential("SCRAM-SHA-256", mongoInternalIdentity, passwordEvidence);
+    mongoClientSettings.Credential = new MongoCredential(HostingConstants.MongoCredentialMechanism, mongoInternalIdentity, passwordEvidence);
     mongoClientSettings.Server = new MongoServerAddress(mongoServerHost, mongoServerPort);
     mongoClientSettings.UseTls = mongoUseTls;
     var mongoClient = new MongoClient(mongoClientSettings);
@@ -155,12 +156,12 @@ try
         oDataOptions.OrderBy();
         oDataOptions.Expand();
         oDataOptions.Count();
-        oDataOptions.SetMaxTop(100);
-        oDataOptions.AddRouteComponents("odata", model);
+        oDataOptions.SetMaxTop(HostingConstants.LargestODataPage);
+        oDataOptions.AddRouteComponents(HostingConstants.ODataRoute, model);
     }).Services
         .AddEndpointsApiExplorer()
         .AddHealthChecks()
-        .AddCheck<MongoDbHealthCheck>("MongoDB", tags: ["database"]).Services
+        .AddCheck<MongoDbHealthCheck>(MongoDbHealthCheck.Name, tags: [MongoDbHealthCheck.Tag]).Services
         .AddAuthentication()
         .AddJwtBearer(jwtBearerOptions =>
         {
@@ -172,7 +173,7 @@ try
         .AddPolicy(nameof(Products), policy =>
         {
             policy.RequireAuthenticatedUser();
-            policy.RequireClaim(ProductClaims.Scope, ProductClaims.ProductsScope);
+            policy.RequireClaim(OpenIdConnectParameterNames.Scope, ProductClaims.ProductsScope);
         }).Services
         .Configure<ForwardedHeadersOptions>(forwardedHeadersOptions =>
         {
@@ -209,6 +210,11 @@ try
 
     app.UseHttpsRedirection();
     app.UseAuthentication();
+    app.Use((ctx, next) =>
+    {
+        CallerTrace.Tag(Activity.Current, ctx.User);
+        return next(ctx);
+    });
     app.UseAuthorization();
     app.Use((ctx, next) =>
     {
@@ -217,20 +223,20 @@ try
             return next(ctx);
         }
 
-        using (Serilog.Context.LogContext.PushProperty("UserId", ctx.User.FindFirstValue(ProductClaims.Subject)))
-        using (Serilog.Context.LogContext.PushProperty("UserEmail", ctx.User.FindFirstValue(JwtRegisteredClaimNames.Email)))
+        using (Serilog.Context.LogContext.PushProperty(HostingConstants.UserIdLogProperty, ctx.User.FindFirstValue(JwtRegisteredClaimNames.Sub)))
+        using (Serilog.Context.LogContext.PushProperty(HostingConstants.UserEmailLogProperty, ctx.User.FindFirstValue(JwtRegisteredClaimNames.Email)))
         {
             return next(ctx);
         }
     });
     app.MapOpenApi();
-    app.MapHealthChecks("/health").DisableHttpMetrics();
+    app.MapHealthChecks(HostingConstants.HealthRoute).DisableHttpMetrics();
     app.MapControllers();
     await app.RunAsync();
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(ex, "Application terminated unexpectedly");
+    Log.Fatal(ex, HostingConstants.TerminatedUnexpectedly);
 }
 finally
 {
